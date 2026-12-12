@@ -31,10 +31,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Semgrep (regras OWASP Top 10 e JavaScript)
+      - name: Semgrep (regras do projeto + OWASP Top 10 + JavaScript)
         run: |
           docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep \
-            semgrep scan --config p/owasp-top-ten --config p/javascript \
+            semgrep scan --config .semgrep/ --config p/owasp-top-ten --config p/javascript \
             --json -o semgrep.json --sarif-output=semgrep.sarif --metrics=off src/
 
       - name: Resumo por versão da API

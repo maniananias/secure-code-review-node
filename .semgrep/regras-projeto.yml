@@ -1,0 +1,68 @@
+# Regras próprias de SAST para os padrões inseguros deste projeto.
+# As regras públicas (p/owasp-top-ten, p/javascript) não reconhecem o módulo
+# nativo node:sqlite, então não acusam as injeções de SQL deste código.
+
+rules:
+  - id: sql-concatenado-em-prepare
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      SQL montado com template string e interpolação (${...}) antes de db.prepare().
+      Use parâmetros (?) e passe os valores em .get()/.all()/.run(). [VULN-01/02]
+    metadata:
+      cwe: 'CWE-89: SQL Injection'
+      owasp: 'A03:2021 - Injection'
+    pattern-either:
+      - pattern: $DB.prepare(`...${$X}...`)
+      - patterns:
+          - pattern-inside: |
+              const $SQL = `...${$X}...`;
+              ...
+          - pattern: $DB.prepare($SQL)
+
+  - id: md5-para-senha
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      MD5 é rápido e sem salt: inadequado para senhas. Use scrypt, bcrypt ou Argon2id. [VULN-05]
+    metadata:
+      cwe: 'CWE-916: Use of Password Hash With Insufficient Computational Effort'
+      owasp: 'A02:2021 - Cryptographic Failures'
+    pattern: createHash('md5')
+
+  - id: leitura-de-arquivo-com-path-join
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      Arquivo lido com path.join() sobre entrada externa, sem conferir se o caminho final
+      continua dentro da pasta permitida. Risco de Path Traversal. [VULN-06]
+    metadata:
+      cwe: "CWE-22: Path Traversal"
+      owasp: 'A01:2021 - Broken Access Control'
+    pattern: fs.readFileSync(path.join($DIR, $INPUT), ...)
+
+  - id: html-com-interpolacao-sem-escape
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      Resposta HTML montada com interpolação sem escape. Use escapeHtml() no valor. [VULN-04]
+    metadata:
+      cwe: "CWE-79: Cross-site Scripting"
+      owasp: 'A03:2021 - Injection'
+    patterns:
+      - pattern-either:
+          - pattern: send($RES, $STATUS, `...${$X}...`)
+          - pattern: reply($RES, $STATUS, `...${$X}...`)
+      - pattern-not: send($RES, $STATUS, `...${escapeHtml(...)}...`)
+      - pattern-not: reply($RES, $STATUS, `...${escapeHtml(...)}...`)
+
+  - id: stack-trace-na-resposta
+    languages: [javascript]
+    severity: WARNING
+    message: >-
+      Stack trace enviado ao cliente revela detalhes internos. Registre no log e devolva
+      uma mensagem genérica. [VULN-08]
+    metadata:
+      cwe: 'CWE-209: Information Exposure Through an Error Message'
+      owasp: 'A05:2021 - Security Misconfiguration'
+    pattern: '{..., stack: $ERR.stack, ...}'
