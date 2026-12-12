@@ -77,9 +77,19 @@ Usam apenas o executor nativo do Node.js (`node:test`), sem dependências.
 
 ## Análise estática (SAST)
 
-A cada push, o **Semgrep** analisa o código com as regras *OWASP Top 10* e *JavaScript*. O resumo de cada execução mostra quantos achados aparecem em cada versão, e os alertas são publicados na aba **Security → Code scanning** do repositório.
+A cada push, o **Semgrep** analisa o código com três conjuntos de regras: as públicas *OWASP Top 10* e *JavaScript*, e as **regras próprias do projeto** em [`.semgrep/regras-projeto.yml`](.semgrep/regras-projeto.yml). O resumo de cada execução mostra os achados por versão, e os alertas vão para a aba **Security → Code scanning**.
 
-Comparar os achados das duas versões mostra na prática o que a ferramenta automática detecta e o que só os testes direcionados pegam (como o IDOR, que é uma falha de lógica de negócio).
+**O que aconteceu na prática:** as regras públicas não encontraram **nenhum** problema, nem na versão vulnerável. O código usa o módulo nativo `node:sqlite`, que essas regras não reconhecem, então a SQL Injection passou despercebida. Para cobrir essa lacuna, foram escritas 5 regras específicas:
+
+| Regra | Detecta | Falha |
+|---|---|---|
+| `sql-concatenado-em-prepare` | Template string com `${...}` passada para `db.prepare()` | VULN-01, 02 |
+| `md5-para-senha` | `createHash('md5')` | VULN-05 |
+| `leitura-de-arquivo-com-path-join` | `fs.readFileSync(path.join(...))` | VULN-06 |
+| `html-com-interpolacao-sem-escape` | HTML com `${...}` sem `escapeHtml()` | VULN-04 |
+| `stack-trace-na-resposta` | `stack: err.stack` no corpo da resposta | VULN-08 |
+
+Com elas, a versão vulnerável passa a ter achados e a corrigida continua com zero. O IDOR (VULN-03) e a falta de limite de tentativas (VULN-07) são falhas de **lógica**, e nenhuma ferramenta de SAST as pega: só os testes direcionados. A lição é que ferramenta automática complementa, mas não substitui, revisão de código e testes de segurança.
 
 ## Como executar
 

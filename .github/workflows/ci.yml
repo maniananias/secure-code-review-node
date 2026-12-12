@@ -55,7 +55,7 @@ jobs:
             echo "| Arquivo | Linha | Regra |"
             echo "|---|---:|---|"
             jq -r '.results[] | "| \(.path) | \(.start.line) | `\(.check_id | split(".") | last)` |"' semgrep.json
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publicar no GitHub Code Scanning
         if: ${{ !cancelled() }}
