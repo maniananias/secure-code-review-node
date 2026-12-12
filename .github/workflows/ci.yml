@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Testes (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Executar testes (sem dependências externas)
+        run: npm test
+
+  sast:
+    name: Análise estática (Semgrep)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Semgrep (regras OWASP Top 10 e JavaScript)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep \
+            semgrep scan --config p/owasp-top-ten --config p/javascript \
+            --json -o semgrep.json --sarif-output=semgrep.sarif --metrics=off src/
+
+      - name: Resumo por versão da API
+        if: ${{ !cancelled() }}
+        run: |
+          vuln=$(jq '[.results[] | select(.path | contains("/vulnerable/"))] | length' semgrep.json)
+          sec=$(jq '[.results[] | select(.path | contains("/secure/"))] | length' semgrep.json)
+          {
+            echo "## Semgrep: achados por versão"
+            echo ""
+            echo "| Versão | Achados |"
+            echo "|---|---:|"
+            echo "| src/vulnerable | $vuln |"
+            echo "| src/secure | $sec |"
+            echo ""
+            echo "### Detalhes"
+            echo ""
+            echo "| Arquivo | Linha | Regra |"
+            echo "|---|---:|---|"
+            jq -r '.results[] | "| \(.path) | \(.start.line) | `\(.check_id | split(".") | last)` |"' semgrep.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar no GitHub Code Scanning
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+
+      - name: Publicar relatório
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-semgrep
+          path: semgrep.*

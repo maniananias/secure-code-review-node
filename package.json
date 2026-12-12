@@ -1,0 +1,15 @@
+{
+  "name": "secure-code-review-node",
+  "version": "1.0.0",
+  "description": "A mesma API em duas versões, vulnerável e corrigida, com testes que provam cada ataque e cada correção (OWASP Top 10)",
+  "private": true,
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.js",
+    "start:vulnerable": "node --disable-warning=ExperimentalWarning src/server.js vulnerable",
+    "start:secure": "node --disable-warning=ExperimentalWarning src/server.js secure"
+  },
+  "keywords": ["appsec", "secure-coding", "owasp", "sql-injection", "xss", "idor", "nodejs"],
+  "author": "Gabriel Mani Ananias",
+  "license": "MIT"
+}

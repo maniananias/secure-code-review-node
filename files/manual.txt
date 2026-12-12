@@ -1,0 +1,4 @@
+Manual do usuário
+=================
+
+Este arquivo pode ser baixado normalmente pela rota /files?name=manual.txt
